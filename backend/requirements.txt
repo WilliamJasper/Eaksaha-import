@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pandas
+openpyxl
+pyodbc
+sqlalchemy
+pydantic
+python-multipart
+cors
