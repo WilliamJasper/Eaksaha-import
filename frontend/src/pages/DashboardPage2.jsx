@@ -492,7 +492,7 @@ export default function DashboardPage2({
   const cardBody = 'overflow-x-auto overflow-y-visible p-3 pb-7 sm:p-4 sm:pb-9';
 
   return (
-    <div className="min-w-0 w-full">
+    <div className="min-w-0 w-full pt-6 sm:pt-8 md:pt-10">
       {loading && (
         <div className="mb-3 text-center text-xs font-bold uppercase tracking-widest text-blue-400 sm:text-right">
           กำลังโหลดข้อมูลตาราง…
@@ -517,7 +517,7 @@ export default function DashboardPage2({
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:mt-7 md:mt-8">
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
         <span className="w-full text-right text-[10px] font-bold uppercase tracking-widest text-slate-500 sm:w-auto">
           แดชบอร์ด · {year}-{String(month).padStart(2, '0')}
         </span>
@@ -577,7 +577,7 @@ export default function DashboardPage2({
           className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600/90 px-4 py-2.5 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-500 disabled:opacity-40"
         >
           <Download className="h-4 w-4 shrink-0" />
-          {pdfBusy ? 'กำลังสร้าง PDF…' : 'ส่งออก PDF (หน้าเดียว · รายงานขาว)'}
+          {pdfBusy ? 'กำลังสร้าง PDF…' : 'ส่งออก PDF (Dashboard)'}
         </button>
       </div>
 

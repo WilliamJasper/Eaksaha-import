@@ -421,7 +421,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            style={{ paddingTop: '56px' }}
+            style={{ paddingTop: '76px' }}
           >
             {/* จัดกรอบแนวนอนให้ตรงกับ Header (maxWidth 1600px + padding 32px) เพื่อไม่ให้ตารางดูชิดขอบเมื่อเทียบกับแถบนำทาง */}
             <div className="mx-auto box-border w-full max-w-[1600px] px-8 pb-10 pt-4 sm:pt-5">
