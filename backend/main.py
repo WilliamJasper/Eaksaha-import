@@ -213,13 +213,22 @@ async def upload_excel(
 
         row_count_before = db.query(models.Stock).filter(models.Stock.branch == branch_name).count()
 
+        active_type_names = {
+            str(r[0]).strip()
+            for r in db.query(models.TypeMaster.name)
+            .filter(models.TypeMaster.is_active == True)
+            .all()
+            if r[0] is not None and str(r[0]).strip() != ""
+        }
+
         # ถ้า mapping ไม่ครอบคลุมบางรหัส แต่แถวเดิมในสาขามี type แล้ว — ให้แถวใหม่ที่รหัสตรงกันได้ประเภทเดียวกัน
+        # (ยกเว้นชื่อประเภทที่ถูกลบ/ปิดใช้งานแล้ว — ไม่สืบทอดชื่อเก่าเช่น "Test1")
         inherit_type_by_key = {}
         for _s in db.query(models.Stock).filter(models.Stock.branch == branch_name).all():
             if not _s.type:
                 continue
             tnm = str(_s.type).strip()
-            if not tnm:
+            if not tnm or tnm not in active_type_names:
                 continue
             for _k in (
                 normalize_catalog_key(_s.product_code),
@@ -243,7 +252,7 @@ async def upload_excel(
         # รองรับทั้งคีย์ที่ normalize แล้วและค่าดิบใน DB (ข้อมูลเก่า) เพื่อจับคู่รหัสเดิมหลังอัปโหลดใหม่
         mappings = {}
         for m in db.query(models.ProductMapping).options(joinedload(models.ProductMapping.type_master)).all():
-            if not m.type_master:
+            if not m.type_master or not m.type_master.is_active:
                 continue
             name = m.type_master.name
             raw = m.product_group
@@ -331,7 +340,7 @@ async def upload_excel(
             FROM stock_balance AS s
             INNER JOIN Product_Mapping AS pm
                 ON (s.product_code = pm.product_group OR s.product_group = pm.product_group)
-            INNER JOIN Type_Master AS tm ON pm.target_type_id = tm.id
+            INNER JOIN Type_Master AS tm ON pm.target_type_id = tm.id AND ISNULL(tm.is_active, 1) = 1
             WHERE s.branch = :branch
         """)
         db.execute(sync_types_sql, {"branch": branch_name})
@@ -1166,9 +1175,12 @@ def get_types(
     ]
 
 @app.get("/master-types")
-def get_master_types(db: Session = Depends(database.get_db)):
-    # ดึงชื่อหมวดหมู่ทั้งหมดที่มีในระบบ (เอาไปใช้ทำ Dropdown)
-    return db.query(models.TypeMaster).order_by(models.TypeMaster.name).all()
+def get_master_types(include_inactive: bool = False, db: Session = Depends(database.get_db)):
+    """ดึง Type_Master — ค่าเริ่มต้นเฉพาะที่ใช้งานอยู่ (ไม่ให้การ์ด/Dropdown โผล่ประเภทที่ลบแล้ว)"""
+    q = db.query(models.TypeMaster)
+    if not include_inactive:
+        q = q.filter(models.TypeMaster.is_active == True)
+    return q.order_by(models.TypeMaster.name).all()
 
 @app.post("/mappings")
 def create_mapping(product_group: str = Form(...), target_type_id: int = Form(...), db: Session = Depends(database.get_db)):
@@ -1177,7 +1189,9 @@ def create_mapping(product_group: str = Form(...), target_type_id: int = Form(..
         raise HTTPException(status_code=400, detail="ไม่พบคีย์สำหรับจัดประเภท (รหัส/กลุ่มสินค้า)")
 
     type_master = db.query(models.TypeMaster).filter(models.TypeMaster.id == target_type_id).first()
-    type_name = type_master.name if type_master else None
+    if not type_master or not type_master.is_active:
+        raise HTTPException(status_code=400, detail="ไม่พบประเภทสินค้าหรือประเภทถูกปิดใช้งานแล้ว")
+    type_name = type_master.name
 
     # ลบ mapping เก่าที่คีย์เดียวกัน (รวมข้อมูลเก่าที่ยังไม่ normalize)
     for m in list(db.query(models.ProductMapping).all()):
@@ -1297,15 +1311,47 @@ def delete_type(type_id: int, db: Session = Depends(database.get_db)):
     item = db.query(models.TypeMaster).filter(models.TypeMaster.id == type_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูล")
-    
+
+    type_name = item.name
+
     # 1. ล้างข้อมูล Mapping ที่เคยเชื่อมกับ ID นี้ทิ้ง (เพื่อให้ข้อมูลกลับไปโผล่ฝั่งซ้าย)
     db.query(models.ProductMapping).filter(models.ProductMapping.target_type_id == type_id).delete()
-    
-    # 2. ปิดการใช้งานหมวดหมู่ (Soft Delete)
+
+    # 2. ล้างคอลัมน์ type ในสต็อกที่ยังถือชื่อประเภทนี้อยู่ (ไม่ให้สืบทอด/แสดงซ้ำหลังลบประเภท)
+    db.query(models.Stock).filter(models.Stock.type == type_name).update({"type": None}, synchronize_session=False)
+
+    # 3. ปิดการใช้งานหมวดหมู่ (Soft Delete)
     item.is_active = False
-    
+
     db.commit()
     return {"message": "ลบหมวดหมู่และคืนค่ารายการสินค้าเรียบร้อยแล้ว"}
+
+
+@app.post("/types/reconcile-stale-stock-type")
+def reconcile_stale_stock_type(db: Session = Depends(database.get_db)):
+    """
+    ล้าง stock_balance.type ที่ชี้ไปชื่อประเภทที่ปิดใช้งาน/ไม่มีใน Type_Master ที่ active
+    (ใช้ครั้งเดียวหลังแก้บัคลบประเภทเก่า หรือเมื่อข้อมูลค้างจากรุ่นโค้ดเดิม)
+    """
+    try:
+        sql = text("""
+            UPDATE s
+            SET s.type = NULL
+            FROM stock_balance AS s
+            WHERE s.type IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM Type_Master AS tm
+                  WHERE tm.name = s.type AND ISNULL(tm.is_active, 1) = 1
+              )
+        """)
+        result = db.execute(sql)
+        db.commit()
+        n = getattr(result, "rowcount", None)
+        return {"status": "success", "rows_updated": int(n) if n is not None else 0}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
 
 # --- Sales Type & Mapping API ---
 @app.get("/sales-types")

@@ -91,10 +91,12 @@ const InventoryManagement = ({ onBack }) => {
 
   const handleSoftHideType = async (idStr) => {
     try {
-      await axios.delete(`${API_BASE_URL}/types/${idStr}/mappings`);
+      // ลบประเภทจริง (soft delete ใน DB + ล้าง mapping + ล้าง stock_balance.type ที่อ้างชื่อนี้)
+      // — ไม่ใช่แค่ล้าง mapping เพราะจะทำให้แถวประเภทยังโผล่ในสต็อกคงเหลือ/แดชบอร์ตด้วยยอด 0
+      await axios.delete(`${API_BASE_URL}/types/${idStr}`);
     } catch (error) {
       const detail = error.response?.data?.detail;
-      window.alert(typeof detail === 'string' ? detail : 'คืนรายการเข้าคลังไม่สำเร็จ');
+      window.alert(typeof detail === 'string' ? detail : 'ลบประเภทไม่สำเร็จ');
       return;
     }
     if (typeDetailModalOpen && String(typeDetailModalOpen.id) === idStr) {
@@ -135,8 +137,7 @@ const InventoryManagement = ({ onBack }) => {
       /* ignore measure errors */
     }
     setHiddenTypeIds((prev) => {
-      if (prev.includes(idStr)) return prev;
-      const next = [...prev, idStr];
+      const next = prev.filter((id) => id !== idStr);
       persistHiddenTypeIds(next);
       return next;
     });

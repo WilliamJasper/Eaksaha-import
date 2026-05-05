@@ -54,7 +54,9 @@ const CategoryManagement = ({ onBack }) => {
       setAllBranches(Array.isArray(branchRes.data) ? branchRes.data.sort() : []);
 
       // ดึงคลังหมวดหมู่ทั้งหมด
-      const masterRes = await axios.get(`${API_BASE_URL}/master-types`);
+      const masterRes = await axios.get(`${API_BASE_URL}/master-types`, {
+        params: { include_inactive: true },
+      });
       setMasterTypes(Array.isArray(masterRes.data) ? masterRes.data : []);
     } catch (error) {
       console.error('Error fetching data:', error);
