@@ -1,38 +1,66 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { 
-  ChevronLeft, LayoutGrid, Database, ChevronRight, Check, X, Pencil, Box, MapPin, 
-  FileText, ShoppingBag, Settings, Package, HardDrive, Hash, Search
+import { motion } from 'framer-motion';
+import {
+  ArrowLeft,
+  CircleDollarSign,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  FileText,
+  LayoutGrid,
+  MapPin,
+  Search,
+  Settings,
+  Wrench,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import html2pdf from 'html2pdf.js';
 
 const API_BASE_URL = 'http://localhost:8000';
+const ITEMS_PER_PAGE = 100;
+
+const money = (n) =>
+  Number(n || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+const thStyle = (align = 'left') => ({
+  padding: '12px 14px',
+  textAlign: align,
+  fontSize: '10px',
+  fontWeight: 900,
+  color: '#6EE7B7',
+  letterSpacing: '0.08em',
+  whiteSpace: 'nowrap',
+});
+
+const thIconWrap = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '5px',
+};
 
 const ServiceManagement = ({ onBack }) => {
-  const [types, setTypes] = useState([]);
-  const [storefrontTypes, setStorefrontTypes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [allBranches, setAllBranches] = useState([]);
-
-  // Pagination & Search States
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 50;
+  const [animatedTransactions, setAnimatedTransactions] = useState(0);
+  const [animatedRevenue, setAnimatedRevenue] = useState(0);
+  const [animatedCost, setAnimatedCost] = useState(0);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [serviceDataRes, storefrontDataRes, branchRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/service-sales-data`),
-        axios.get(`${API_BASE_URL}/storefront-sales-data`),
-        axios.get(`${API_BASE_URL}/all-branches`)
-      ]);
-      setTypes(serviceDataRes.data);
-      setStorefrontTypes(storefrontDataRes.data);
-      setAllBranches(branchRes.data);
+      const res = await axios.get(`${API_BASE_URL}/service-sales-data`, {
+        params: { skip: 0, limit: 3000 },
+        timeout: 20000,
+      });
+      setRows(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
-      console.error("Error fetching service data:", error);
+      console.error('Error fetching service data:', error);
+      setRows([]);
     } finally {
       setLoading(false);
     }
@@ -42,310 +70,494 @@ const ServiceManagement = ({ onBack }) => {
     fetchData();
   }, []);
 
-  const safeTypes = Array.isArray(types) ? types : [];
-  const grandTotalItems = safeTypes.length;
-  
-  // คำนวณยอดเงินเฉพาะ อะไหล่ และ น้ำมัน
-  const isSparePartOrOil = (type) => {
-    const cat = String(type || "").trim().lowerCase?.() || String(type || "").trim().toLowerCase();
+  const isSparePartOrOil = (jobType) => {
+    const cat = String(jobType || '').trim().toLowerCase();
     return cat === 'spare part' || cat === 'oil';
   };
 
-  const grandTotalValue = safeTypes.reduce((sum, item) => {
-    if (isSparePartOrOil(item.job_type)) {
-      return sum + (item.net_value || 0);
-    }
-    return sum;
-  }, 0);
+  const filteredRows = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((item) => {
+      const branch = String(item.branch || '').toLowerCase();
+      const jobName = String(item.job_name || '').toLowerCase();
+      const group = String(item.spare_part_group || '').toLowerCase();
+      return branch.includes(q) || jobName.includes(q) || group.includes(q) || String(item.id || '').includes(q);
+    });
+  }, [rows, searchTerm]);
 
-  const grandTotalCost = safeTypes.reduce((sum, item) => {
-    if (isSparePartOrOil(item.job_type)) {
-      return sum + (item.total_cost || 0);
-    }
-    return sum;
-  }, 0);
-
-  // Filter & Paginate Logic
-  const filteredData = safeTypes.filter(item => 
-    (item.branch && item.branch.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (item.job_name && item.job_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (item.id && String(item.id).includes(searchTerm))
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ITEMS_PER_PAGE));
+  const pageSafe = Math.min(currentPage, totalPages);
+  const paginatedRows = filteredRows.slice(
+    (pageSafe - 1) * ITEMS_PER_PAGE,
+    pageSafe * ITEMS_PER_PAGE
   );
 
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-  const paginatedData = filteredData.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
 
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
-    }
-  };
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
+
+  const totalTransactions = rows.length;
+  const totalRevenue = rows.reduce((sum, r) => (isSparePartOrOil(r.job_type) ? sum + Number(r.net_value || 0) : sum), 0);
+  const totalCost = rows.reduce((sum, r) => (isSparePartOrOil(r.job_type) ? sum + Number(r.total_cost || 0) : sum), 0);
+
+  useEffect(() => {
+    const duration = 700;
+    const start = performance.now();
+    const from = animatedTransactions;
+    const to = totalTransactions;
+    let rafId;
+    const step = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedTransactions(Math.round(from + (to - from) * eased));
+      if (progress < 1) rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [totalTransactions]);
+
+  useEffect(() => {
+    const duration = 750;
+    const start = performance.now();
+    const from = animatedRevenue;
+    const to = totalRevenue;
+    let rafId;
+    const step = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedRevenue(from + (to - from) * eased);
+      if (progress < 1) rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [totalRevenue]);
+
+  useEffect(() => {
+    const duration = 750;
+    const start = performance.now();
+    const from = animatedCost;
+    const to = totalCost;
+    let rafId;
+    const step = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedCost(from + (to - from) * eased);
+      if (progress < 1) rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [totalCost]);
 
   const handleExportPDF = () => {
-    // 1. เตรียมข้อมูลสรุปแยกตามสาขา (รวมทั้งศูนย์และหน้าร้าน)
-    // 1. ดึงรายชื่อสาขาที่มีอยู่จริงในข้อมูลยอดขาย (ทั้งหน้าร้านและศูนย์บริการ)
-    const uniqueBranches = Array.from(new Set([
-      ...types.map(t => String(t.branch || "").trim()),
-      ...storefrontTypes.map(t => String(t.branch || "").trim())
-    ])).filter(name => name !== "" && name !== "null" && name !== "undefined");
+    const exportPdf = async () => {
+      let summary = [];
+      try {
+        const res = await axios.get(`${API_BASE_URL}/sales-source-summary`, {
+          timeout: 25000,
+        });
+        summary = (Array.isArray(res.data) ? res.data : []).map((r) => ({
+          name: r.branch,
+          storefront: Number(r.storefront || 0),
+          service: Number(r.service || 0),
+          total: Number(r.total || 0),
+        }));
+      } catch (error) {
+        console.error('Error fetching summary for export:', error);
+        window.alert('ดึงข้อมูลสรุปสำหรับส่งออกไม่สำเร็จ');
+        return;
+      }
 
-    if (uniqueBranches.length === 0) {
-      alert("ไม่พบข้อมูลยอดขายสำหรับส่งออก PDF");
-      return;
-    }
+      if (summary.length === 0) {
+        window.alert('ไม่พบข้อมูลยอดขายสำหรับส่งออก PDF');
+        return;
+      }
 
-    const summaryData = uniqueBranches.map(branchName => {
-      // คำนวณยอดขายหน้าร้าน (จาก storefrontTypes)
-      const storefrontTotal = storefrontTypes
-        .filter(t => String(t.branch || "").trim() === branchName)
-        .reduce((sum, r) => sum + (Number(r.net_value) || 0), 0);
-        
-      // คำนวณยอดขายศูนย์บริการ (กรองเฉพาะอะไหล่และน้ำมันตามเงื่อนไขเดิม)
-      const serviceTotal = types
-        .filter(t => String(t.branch || "").trim() === branchName && isSparePartOrOil(t.job_type))
-        .reduce((sum, r) => sum + (Number(r.net_value) || 0), 0);
-        
-      return { 
-        name: branchName, 
-        service: serviceTotal, 
-        storefront: storefrontTotal,
-        total: serviceTotal + storefrontTotal 
-      };
-    }).sort((a, b) => a.name.localeCompare(b.name, 'th'));
+      const grandStorefront = summary.reduce((s, x) => s + x.storefront, 0);
+      const grandService = summary.reduce((s, x) => s + x.service, 0);
+      const grandTotal = summary.reduce((s, x) => s + x.total, 0);
 
-    const grandService = summaryData.reduce((sum, d) => sum + d.service, 0);
-    const grandStorefront = summaryData.reduce((sum, d) => sum + d.storefront, 0);
-    const grandTotal = summaryData.reduce((sum, d) => sum + d.total, 0);
-
-    // 2. สร้างโครงสร้าง HTML สำหรับ PDF (เลียนแบบรูปตัวอย่าง)
-    const element = document.createElement('div');
-    element.innerHTML = `
-      <div style="padding: 40px; font-family: 'Sarabun', sans-serif; color: #333; background: white; min-height: 290mm;">
-        <div style="border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 20px;">
-            <h2 style="margin: 0; font-weight: 800; color: #000; font-size: 18px; text-transform: uppercase;">ยอดขายแยกประเภท</h2>
-        </div>
-        
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+      const element = document.createElement('div');
+      element.innerHTML = `
+      <div style="padding:24px;font-family:'Sarabun','Segoe UI',sans-serif;color:#111;background:#fff;">
+        <h2 style="margin:0 0 12px 0;border-bottom:2px solid #111;padding-bottom:8px;">ยอดขายแยกสาขา</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead>
-            <tr style="border-bottom: 1px solid #10b981;">
-              <th style="text-align: left; padding: 12px 15px; font-size: 13px; font-weight: 800; color: #000; width: 25%;">สาขา</th>
-              <th style="text-align: right; padding: 12px 15px; font-size: 13px; font-weight: 800; color: #000;">ขายศูนย์บริการ</th>
-              <th style="text-align: right; padding: 12px 15px; font-size: 13px; font-weight: 800; color: #000;">ขายหน้าร้าน</th>
-              <th style="text-align: right; padding: 12px 15px; font-size: 13px; font-weight: 900; color: #000; width: 25%;">Total</th>
+            <tr>
+              <th style="text-align:left;border:1px solid #ddd;padding:8px;">สาขา</th>
+              <th style="text-align:right;border:1px solid #ddd;padding:8px;">ขายศูนย์บริการ</th>
+              <th style="text-align:right;border:1px solid #ddd;padding:8px;">ขายหน้าร้าน</th>
+              <th style="text-align:right;border:1px solid #ddd;padding:8px;">Total</th>
             </tr>
           </thead>
           <tbody>
-            ${summaryData.map((d, index) => `
-              <tr style="background: ${index % 2 !== 0 ? '#f0fdf4' : '#ffffff'}; border-bottom: 1px solid #eee;">
-                <td style="padding: 10px 15px; font-size: 13px; font-weight: 600;">${d.name}</td>
-                <td style="padding: 10px 15px; text-align: right; font-size: 13px;">${d.service > 0 ? d.service.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</td>
-                <td style="padding: 10px 15px; text-align: right; font-size: 13px;">${d.storefront > 0 ? d.storefront.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</td>
-                <td style="padding: 10px 15px; text-align: right; font-size: 14px; font-weight: 900; color: #000; border-left: 1px solid #e2e8f0;">${d.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            ${summary
+              .map(
+                (d) => `
+              <tr>
+                <td style="border:1px solid #ddd;padding:8px;">${d.name}</td>
+                <td style="border:1px solid #ddd;padding:8px;text-align:right;">${money(d.service)}</td>
+                <td style="border:1px solid #ddd;padding:8px;text-align:right;">${money(d.storefront)}</td>
+                <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(d.total)}</td>
               </tr>
-            `).join('')}
+            `
+              )
+              .join('')}
           </tbody>
-          <tfoot style="border-top: 2px solid #1e293b;">
-            <tr style="background: #ffffff; font-weight: 900;">
-              <td style="padding: 15px; font-size: 14px; color: #000;">Total</td>
-              <td style="padding: 15px; text-align: right; font-size: 14px; color: #000;">${grandService.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-              <td style="padding: 15px; text-align: right; font-size: 14px; color: #000;">${grandStorefront.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-              <td style="padding: 15px; text-align: right; font-size: 16px; color: #000; border-left: 1px solid #e2e8f0;">${grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <tfoot>
+            <tr>
+              <td style="border:1px solid #ddd;padding:8px;font-weight:700;">Total</td>
+              <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(grandService)}</td>
+              <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(grandStorefront)}</td>
+              <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(grandTotal)}</td>
             </tr>
           </tfoot>
         </table>
-        
-        <div style="margin-top: 60px; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 20px; border-top: 1px dashed #ddd;">
-          <div style="font-size: 10px; color: #94a3b8;">
-            EAKSAHA Stock Import System | Summary Sales Report
-          </div>
-          <div style="text-align: right; font-size: 10px; color: #94a3b8;">
-            วันที่พิมพ์: ${new Date().toLocaleString('th-TH')}
-          </div>
-        </div>
       </div>
     `;
 
-    const opt = {
-      margin: 10,
-      filename: `Summary_Sales_Report_${new Date().toISOString().split('T')[0]}.pdf`,
-      image: { type: 'jpeg', quality: 1 },
-      html2canvas: { scale: 3, useCORS: true, letterRendering: true, backgroundColor: '#ffffff' },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      const run = typeof html2pdf === 'function' ? html2pdf : html2pdf?.default;
+      if (typeof run !== 'function') {
+        window.alert('ไม่สามารถส่งออก PDF ได้');
+        return;
+      }
+      run()
+        .from(element)
+        .set({
+          margin: 8,
+          filename: `Summary_Sales_Report_${new Date().toISOString().slice(0, 10)}.pdf`,
+          image: { type: 'jpeg', quality: 1 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        })
+        .save();
     };
 
-    if (typeof html2pdf === 'function') {
-      html2pdf().from(element).set(opt).save();
-    }
+    void exportPdf();
   };
 
   return (
-    <div className="relative min-h-screen bg-[#020617] text-white font-sans overflow-x-hidden">
-      <div className="fixed inset-0 z-0 pointer-events-none opacity-20">
-        <div className="absolute top-0 -left-10 w-[800px] h-[800px] bg-emerald-600 rounded-full blur-[160px]" />
-        <div className="absolute bottom-0 -right-10 w-[800px] h-[800px] bg-teal-600 rounded-full blur-[160px]" />
-      </div>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
+      style={{ minHeight: '100vh', background: '#020617', color: '#fff' }}
+    >
+      <header
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 40,
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          background: 'rgba(2, 6, 23, 0.86)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: '1600px',
+            margin: '0 auto',
+            padding: '10px 32px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button
+              type="button"
+              onClick={onBack}
+              style={{
+                width: '34px',
+                height: '34px',
+                border: '1px solid rgba(255,255,255,0.14)',
+                borderRadius: '10px',
+                display: 'grid',
+                placeItems: 'center',
+                background: 'rgba(15,23,42,0.8)',
+                color: '#d1fae5',
+                cursor: 'pointer',
+              }}
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <Settings size={18} color="#10B981" />
+              <span style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '0.01em' }}>
+                SERVICE MANAGEMENT
+              </span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <StatPill label="TOTAL TRANSACTIONS" value={animatedTransactions.toLocaleString()} />
+            <StatPill label="TOTAL REVENUE" value={`฿${money(animatedRevenue)}`} strong />
+            <StatPill label="TOTAL COST" value={`฿${money(animatedCost)}`} muted />
+          </div>
+        </div>
+      </header>
 
-      <main className="relative z-10 w-full min-h-screen flex flex-col items-center">
-        <div className="w-full px-4 sm:px-6 lg:px-10 py-8 h-full flex flex-col">
-          
-          {/* Header Bar */}
-          <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 border-b border-white/5 pb-8">
-            <div className="flex items-center gap-8">
-              <button onClick={onBack} className="p-4 bg-white/5 hover:bg-white/10 rounded-[1.5rem] transition-all border border-white/5 shadow-inner">
-                <ChevronLeft size={24} />
-              </button>
-              <div className="flex flex-col">
-                <h1 className="text-3xl font-black tracking-tighter uppercase italic text-white flex items-center gap-3">
-                  <Settings className="text-emerald-500" /> Service Management
-                </h1>
-                <p className="text-emerald-400 font-bold uppercase tracking-[0.3em] text-[10px] mt-1.5 opacity-60">Operations & Service Analytics</p>
+      <main
+        style={{
+          maxWidth: '1640px',
+          margin: '0 auto',
+          padding: '8px 28px 24px',
+          boxSizing: 'border-box',
+        }}
+      >
+        <section
+          style={{
+            borderRadius: '16px',
+            border: '1px solid rgba(16,185,129,0.34)',
+            background:
+              'linear-gradient(180deg, rgba(6,95,70,0.22) 0%, rgba(15,23,42,0.78) 55%, rgba(2,6,23,0.88) 100%)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 14px 34px rgba(0,0,0,0.35)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              padding: '14px 16px',
+              borderBottom: '1px solid rgba(255,255,255,0.08)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <LayoutGrid size={16} color="#10B981" />
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 900, letterSpacing: '0.03em' }}>
+                  UNPROCESSED SERVICE DATA
+                </div>
+                <div style={{ fontSize: '10px', color: 'rgba(110,231,183,0.82)' }}>
+                  รายการรอจัดหมวดหมู่ขายศูนย์บริการ
+                </div>
               </div>
             </div>
-            
-            <div className="flex flex-wrap justify-end gap-4">
-              <div className="bg-emerald-500/10 backdrop-blur-xl px-6 py-3 rounded-[1.5rem] border border-emerald-500/30 flex flex-col items-end min-w-[150px]">
-                <span className="text-[9px] text-emerald-400 font-black uppercase tracking-[0.2em] mb-1">TOTAL TRANSACTIONS</span>
-                <span className="text-xl font-black text-white">{grandTotalItems.toLocaleString()}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  borderRadius: '10px',
+                  background: 'rgba(2,6,23,0.45)',
+                  padding: '0 10px',
+                  height: '36px',
+                  minWidth: '320px',
+                }}
+              >
+                <Search size={14} color="#10B981" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="ค้นหา สาขา / ชื่องาน / กลุ่มอะไหล่"
+                  style={{
+                    width: '100%',
+                    border: 'none',
+                    outline: 'none',
+                    background: 'transparent',
+                    color: '#e2e8f0',
+                    fontSize: '12px',
+                  }}
+                />
               </div>
-              <div className="bg-emerald-600/20 backdrop-blur-xl px-8 py-3 rounded-[1.5rem] border border-emerald-500/40 flex flex-col items-end min-w-[200px]">
-                <span className="text-[9px] text-emerald-300 font-black uppercase tracking-[0.2em] mb-1">TOTAL REVENUE</span>
-                <span className="text-2xl font-black text-white">฿{grandTotalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
-              <div className="bg-slate-600/20 backdrop-blur-xl px-8 py-3 rounded-[1.5rem] border border-slate-500/40 flex flex-col items-end min-w-[200px]">
-                <span className="text-[9px] text-slate-400 font-black uppercase tracking-[0.2em] mb-1">TOTAL COST</span>
-                <span className="text-2xl font-black text-slate-300">฿{grandTotalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
+              <button
+                type="button"
+                onClick={handleExportPDF}
+                style={{
+                  height: '36px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(16,185,129,0.58)',
+                  background: 'rgba(16,185,129,0.9)',
+                  color: '#fff',
+                  padding: '0 12px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  letterSpacing: '0.04em',
+                  cursor: 'pointer',
+                }}
+              >
+                <FileText size={14} />
+                EXPORT PDF
+              </button>
             </div>
           </div>
 
-          {/* Full Width Table Content */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card !p-0 border border-white/10 bg-[#0f172a]/40 flex flex-col min-h-[750px] shadow-2xl relative overflow-hidden backdrop-blur-xl rounded-[2.5rem]">
-            
-            <div className="p-8 border-b border-white/5 bg-white/[0.02] flex flex-col md:flex-row justify-between items-center gap-6">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-emerald-500/20 rounded-2xl text-emerald-400 shadow-lg shadow-emerald-500/10">
-                  <LayoutGrid size={24} />
-                </div>
-                <div className="flex flex-col">
-                  <h3 className="text-lg font-black uppercase tracking-widest text-white italic">Unprocessed Service Data</h3>
-                  <p className="text-[10px] font-bold text-emerald-500/60 uppercase tracking-[0.2em]">รายการรอจัดหมวดหมู่ขายศูนย์บริการ</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 w-full md:w-auto">
-                <div className="relative flex-1 md:w-80">
-                  <input 
-                    type="text" 
-                    placeholder="ค้นหา NO., สาขา หรือ ID..." 
-                    value={searchTerm}
-                    onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                    className="w-full bg-white/5 border border-white/10 rounded-[1.25rem] px-6 py-4 text-sm outline-none focus:border-emerald-500/50 transition-all font-bold text-white placeholder:text-slate-600"
-                  />
-                  <Search size={18} className="absolute right-6 top-1/2 -translate-y-1/2 text-slate-500" />
-                </div>
-                <button onClick={handleExportPDF} className="bg-emerald-600 hover:bg-emerald-500 px-6 py-4 rounded-[1.25rem] text-white font-black text-[11px] uppercase tracking-widest transition-all shadow-xl shadow-emerald-600/20 flex items-center gap-3 shrink-0">
-                  <FileText size={18} /> EXPORT PDF
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-auto custom-scrollbar">
-              <table className="w-full border-collapse">
-                <thead className="sticky top-0 z-20">
-                  <tr className="bg-[#020617]/80 backdrop-blur-md border-b border-white/5">
-                    <th className="px-10 py-6 text-left text-[11px] font-black text-emerald-400 uppercase tracking-[0.3em] w-24">ID</th>
-                    <th className="px-8 py-6 text-left text-[11px] font-black text-emerald-400 uppercase tracking-[0.3em] w-48">สาขา</th>
-                    <th className="px-8 py-6 text-left text-[11px] font-black text-emerald-400 uppercase tracking-[0.3em]">ชื่องาน</th>
-                    <th className="px-8 py-6 text-center text-[11px] font-black text-emerald-400 uppercase tracking-[0.3em] w-32">จำนวน</th>
-                    <th className="px-10 py-6 text-right text-[11px] font-black text-emerald-400 uppercase tracking-[0.3em] w-48">ราคาสุทธิ</th>
-                    <th className="px-10 py-6 text-right text-[11px] font-black text-slate-500 uppercase tracking-[0.3em] w-48">ราคาทุน</th>
+          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 255px)' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1150px' }}>
+              <thead style={{ position: 'sticky', top: 0, zIndex: 5 }}>
+                <tr style={{ background: 'rgba(2,6,23,0.95)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                  <th style={thStyle('left')}>ID</th>
+                  <th style={thStyle('left')}>
+                    <span style={thIconWrap}>
+                      <MapPin size={11} />
+                      สาขา
+                    </span>
+                  </th>
+                  <th style={thStyle('left')}>
+                    <span style={thIconWrap}>
+                      <Wrench size={11} />
+                      ชื่องาน
+                    </span>
+                  </th>
+                  <th style={thStyle('center')}>จำนวน</th>
+                  <th style={thStyle('right')}>
+                    <span style={thIconWrap}>
+                      <CircleDollarSign size={11} />
+                      ราคาสุทธิ
+                    </span>
+                  </th>
+                  <th style={thStyle('right')}>
+                    <span style={thIconWrap}>
+                      <FileText size={11} />
+                      ราคาทุน
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '48px 16px', textAlign: 'center', color: '#cbd5e1' }}>
+                      กำลังโหลดข้อมูล...
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {paginatedData.length > 0 ? paginatedData.map((item, idx) => (
-                    <tr key={idx} className="group hover:bg-white/[0.02] transition-colors">
-                      <td className="px-10 py-8">
-                        <span className="text-sm font-bold text-slate-500">#{item.id}</span>
+                ) : paginatedRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '48px 16px', textAlign: 'center', color: '#94a3b8' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <Database size={18} />
+                        ไม่พบข้อมูล
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedRows.map((item, idx) => (
+                    <tr key={`${item.id || 'i'}-${idx}`} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                      <td style={tdStyle('#94a3b8')}>#{item.id ?? (pageSafe - 1) * ITEMS_PER_PAGE + idx + 1}</td>
+                      <td style={tdStyle('#e2e8f0', 700)}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <MapPin size={12} color="#10B981" />
+                          {item.branch || '-'}
+                        </span>
                       </td>
-                      <td className="px-8 py-8">
-                        <div className="flex items-center gap-3">
-                          <MapPin size={14} className="text-emerald-500" />
-                          <span className="text-md font-bold text-white uppercase">{item.branch || '-'}</span>
-                        </div>
+                      <td style={tdStyle('#cbd5e1')}>{item.job_name || '-'}</td>
+                      <td style={{ ...tdStyle('#f8fafc', 800), textAlign: 'center' }}>
+                        {Number(item.quantity || 0).toLocaleString()}
                       </td>
-                      <td className="px-8 py-8">
-                        <span className="text-sm font-bold text-slate-300 line-clamp-2 max-w-xl">{item.job_name || '-'}</span>
-                      </td>
-                      <td className="px-8 py-8 text-center">
-                        <span className="text-sm font-black text-white tabular-nums">{(item.quantity || 0).toLocaleString()}</span>
-                      </td>
-                      <td className="px-10 py-8 text-right">
-                        <span className="text-lg font-black text-emerald-400 tabular-nums italic">฿{(item.net_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                      </td>
-                      <td className="px-10 py-8 text-right">
-                        <span className="text-lg font-black text-slate-500 tabular-nums italic">฿{(item.total_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                      </td>
+                      <td style={{ ...tdStyle('#6EE7B7', 900), textAlign: 'right' }}>฿{money(item.net_value)}</td>
+                      <td style={{ ...tdStyle('#94a3b8', 800), textAlign: 'right' }}>฿{money(item.total_cost)}</td>
                     </tr>
-                  )) : (
-                    <tr>
-                      <td colSpan="7" className="py-32 text-center">
-                        <div className="flex flex-col items-center gap-4 opacity-20">
-                          <Database size={64} className="text-emerald-500" />
-                          <p className="text-xl font-black uppercase tracking-widest">Waiting for Service Data...</p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div
+            style={{
+              padding: '12px 16px',
+              borderTop: '1px solid rgba(255,255,255,0.08)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+              แสดง {(pageSafe - 1) * ITEMS_PER_PAGE + (paginatedRows.length ? 1 : 0)}-
+              {Math.min(pageSafe * ITEMS_PER_PAGE, filteredRows.length)} จาก {filteredRows.length} รายการ
             </div>
-
-            {/* Table Footer / Pagination */}
-            <div className="p-8 bg-white/[0.01] border-t border-white/5 flex flex-col sm:flex-row justify-between items-center gap-6 px-10">
-              <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">
-                  Showing {paginatedData.length} of {filteredData.length} Items
-                </span>
-                <div className="flex items-center gap-2">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">Service Sync Active</span>
-                </div>
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center gap-4">
-                  <button 
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all border border-white/10"
-                  >
-                    <ChevronLeft size={20} />
-                  </button>
-                  
-                  <div className="flex items-center gap-2 bg-white/5 px-4 py-2.5 rounded-xl border border-white/10">
-                    <span className="text-xs font-black text-emerald-400">PAGE</span>
-                    <span className="text-sm font-black text-white">{currentPage}</span>
-                    <span className="text-xs font-black text-slate-500">OF {totalPages}</span>
-                  </div>
-
-                  <button 
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all border border-white/10"
-                  >
-                    <ChevronRight size={20} />
-                  </button>
-                </div>
-              )}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <PagerButton
+                disabled={pageSafe <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                icon={<ChevronLeft size={14} />}
+              />
+              <span style={{ fontSize: '11px', color: '#e2e8f0' }}>
+                หน้า {pageSafe} / {totalPages}
+              </span>
+              <PagerButton
+                disabled={pageSafe >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                icon={<ChevronRight size={14} />}
+              />
             </div>
-          </motion.div>
-        </div>
+          </div>
+        </section>
       </main>
-    </div>
+    </motion.div>
   );
 };
+
+function tdStyle(color, fontWeight = 600) {
+  return {
+    padding: '12px 14px',
+    fontSize: '12px',
+    color,
+    fontWeight,
+    whiteSpace: 'nowrap',
+  };
+}
+
+function StatPill({ label, value, strong = false, muted = false }) {
+  return (
+    <div
+      style={{
+        border: `1px solid ${strong ? 'rgba(16,185,129,0.55)' : muted ? 'rgba(148,163,184,0.22)' : 'rgba(110,231,183,0.3)'}`,
+        background: strong
+          ? 'rgba(16,185,129,0.22)'
+          : muted
+            ? 'rgba(30,41,59,0.45)'
+            : 'rgba(6,95,70,0.24)',
+        borderRadius: '12px',
+        padding: '6px 10px',
+        minWidth: strong ? '220px' : '160px',
+      }}
+    >
+      <div style={{ fontSize: '9px', color: '#6EE7B7', fontWeight: 800, letterSpacing: '0.08em' }}>{label}</div>
+      <div style={{ fontSize: strong ? '24px' : '20px', lineHeight: 1.05, fontWeight: 900 }}>{value}</div>
+    </div>
+  );
+}
+
+function PagerButton({ icon, onClick, disabled }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        width: '30px',
+        height: '30px',
+        borderRadius: '8px',
+        border: '1px solid rgba(255,255,255,0.14)',
+        background: disabled ? 'rgba(51,65,85,0.5)' : 'rgba(15,23,42,0.85)',
+        color: disabled ? '#64748b' : '#e2e8f0',
+        display: 'grid',
+        placeItems: 'center',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+      }}
+    >
+      {icon}
+    </button>
+  );
+}
 
 export default ServiceManagement;

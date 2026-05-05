@@ -517,20 +517,46 @@ async def upload_sales_excel(
 
 # --- Storefront Sales Data API ---
 @app.get("/storefront-sales-data")
-def get_storefront_sales_data(db: Session = Depends(database.get_db)):
+def get_storefront_sales_data(
+    skip: int = 0,
+    limit: int = 3000,
+    db: Session = Depends(database.get_db),
+):
     try:
-        # ดึงข้อมูลดิบจากตาราง storefront_sales มาแสดงในตาราง (เรียงจากน้อยไปมาก)
-        results = db.query(models.StorefrontSales).order_by(models.StorefrontSales.id.asc()).all()
+        # ป้องกันโหลดหนักเกินไปจน backend ช้า/ค้าง: จำกัดผลลัพธ์และดึงเฉพาะคอลัมน์ที่หน้า UI ใช้
+        if skip < 0:
+            skip = 0
+        if limit < 1:
+            limit = 1
+        if limit > 10000:
+            limit = 10000
+
+        results = (
+            db.query(
+                models.StorefrontSales.id,
+                models.StorefrontSales.no,
+                models.StorefrontSales.branch,
+                models.StorefrontSales.product_name,
+                models.StorefrontSales.product_group,
+                models.StorefrontSales.quantity,
+                models.StorefrontSales.net_value,
+                models.StorefrontSales.total_cost,
+            )
+            .order_by(models.StorefrontSales.id.asc())
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
         return [
             {
-                "id": r.id,
-                "no": r.no,
-                "branch": r.branch,
-                "product_name": r.product_name,
-                "product_group": r.product_group,
-                "quantity": r.quantity,
-                "net_value": r.net_value,
-                "total_cost": r.total_cost
+                "id": r[0],
+                "no": r[1],
+                "branch": r[2],
+                "product_name": r[3],
+                "product_group": r[4],
+                "quantity": r[5],
+                "net_value": r[6],
+                "total_cost": r[7]
             } for r in results
         ]
     except Exception as e:
@@ -724,20 +750,46 @@ def get_sales_source_summary(
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/service-sales-data")
-def get_service_sales_data(db: Session = Depends(database.get_db)):
+def get_service_sales_data(
+    skip: int = 0,
+    limit: int = 3000,
+    db: Session = Depends(database.get_db),
+):
     try:
-        # ดึงข้อมูลดิบจากตาราง service_center_sales มาแสดงในตาราง
-        results = db.query(models.ServiceCenterSales).order_by(models.ServiceCenterSales.id.asc()).all()
+        if skip < 0:
+            skip = 0
+        if limit < 1:
+            limit = 1
+        if limit > 10000:
+            limit = 10000
+
+        # ดึงเฉพาะคอลัมน์ที่ใช้บนหน้า Service เพื่อลด payload และลดโอกาสค้าง
+        results = (
+            db.query(
+                models.ServiceCenterSales.id,
+                models.ServiceCenterSales.branch,
+                models.ServiceCenterSales.job_type,
+                models.ServiceCenterSales.part_group,
+                models.ServiceCenterSales.job_name,
+                models.ServiceCenterSales.quantity,
+                models.ServiceCenterSales.net_price,
+                models.ServiceCenterSales.approved_amount,
+            )
+            .order_by(models.ServiceCenterSales.id.asc())
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
         return [
             {
-                "id": r.id,
-                "branch": r.branch,
-                "job_type": r.job_type,
-                "spare_part_group": r.part_group,
-                "job_name": r.job_name,
-                "quantity": r.quantity,
-                "net_value": r.net_price,
-                "total_cost": r.approved_amount
+                "id": r[0],
+                "branch": r[1],
+                "job_type": r[2],
+                "spare_part_group": r[3],
+                "job_name": r[4],
+                "quantity": r[5],
+                "net_value": r[6],
+                "total_cost": r[7]
             } for r in results
         ]
     except Exception as e:

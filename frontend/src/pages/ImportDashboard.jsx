@@ -518,6 +518,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                     countKey="number"
                     stepLabel="1 / 3"
                     onClearUpload={() => setVerifiedCount(null)}
+                    hoverAccent="blue"
                   />
                 </motion.div>
 
@@ -555,6 +556,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                     countKey="sales_number"
                     stepLabel="2 / 3"
                     onClearUpload={() => setVerifiedSales(null)}
+                    hoverAccent="orange"
                   />
                 </motion.div>
 
@@ -592,6 +594,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                     countKey="service_number"
                     stepLabel="3 / 3"
                     onClearUpload={() => setVerifiedService(null)}
+                    hoverAccent="green"
                   />
                 </motion.div>
                 </div>
@@ -607,11 +610,11 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
             exit={{ opacity: 0, y: -20 }}
             style={{ paddingTop: '72px', padding: '72px 24px 40px' }}
           >
-            <div className="w-full bg-white/5 rounded-[2.5rem] border border-white/10 backdrop-blur-xl" style={{ maxWidth: '1400px', margin: '0 auto' }}>
-                <div className="flex flex-col gap-6 border-b border-white/10 bg-white/[0.02] p-10 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+            <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
+                <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
                   <div className="min-w-0">
-                    <h3 className="mb-1 text-3xl font-black italic uppercase">สรุปสต็อกคงเหลือแยกประเภท</h3>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 opacity-60">Inventory Classification by Category & Branch</p>
+                    <h3 className="mb-1 text-2xl font-black italic uppercase">สรุปสต็อกคงเหลือแยกประเภท</h3>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Inventory Classification by Category & Branch</p>
                   </div>
                   <ReportPeriodPicker
                     periods={dashPeriods}
@@ -623,15 +626,15 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                   />
                 </div>
 
-                <div className="overflow-x-auto p-10">
+                <div className="overflow-x-auto p-4 sm:p-5">
                   <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white/[0.02] border-b border-white/5">
-                        <th className="px-12 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em]">ชื่อกลุ่ม</th>
+                    <thead className="sticky top-0 z-10">
+                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
+                        <th className="px-4 py-3 text-[11px] font-black text-blue-400 uppercase tracking-[0.2em]">ชื่อกลุ่ม</th>
                         {allBranches.map(branch => (
-                          <th key={branch} className="px-8 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em] text-right">{branch}</th>
+                          <th key={branch} className="px-3 py-3 text-[11px] font-black text-blue-400 uppercase tracking-[0.2em] text-right">{branch}</th>
                         ))}
-                        <th className="px-12 py-8 text-[12px] font-black text-indigo-400 uppercase tracking-[0.4em] text-right">ยอดรวม (Total)</th>
+                        <th className="px-4 py-3 text-[11px] font-black text-indigo-400 uppercase tracking-[0.2em] text-right">ยอดรวม (Total)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
@@ -639,18 +642,18 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                         <>
                           {typesSummary.map((type, idx) => (
                             <tr key={idx} className="hover:bg-white/[0.02] transition-all group">
-                              <td className="px-12 py-9">
-                                <span className="text-lg font-black text-white uppercase tracking-tighter">{type.name}</span>
+                              <td className="px-4 py-3.5">
+                                <span className="text-base font-black text-white uppercase tracking-tight">{type.name}</span>
                               </td>
                               {allBranches.map(branch => (
-                                <td key={branch} className="px-8 py-9 text-right">
-                                  <span className="text-lg font-bold text-slate-300 tracking-tight">
+                                <td key={branch} className="px-3 py-3.5 text-right">
+                                  <span className="text-base font-bold text-slate-300 tracking-tight">
                                     {(type.branches?.[branch]?.sum || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                   </span>
                                 </td>
                               ))}
-                              <td className="px-12 py-9 text-right bg-white/[0.02]">
-                                <span className="text-xl font-black text-emerald-400 italic">
+                              <td className="px-4 py-3.5 text-right bg-white/[0.02]">
+                                <span className="text-lg font-black text-emerald-400 italic">
                                   {(type.total_sum || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                 </span>
                               </td>
@@ -658,19 +661,19 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                           ))}
                           {/* Grand Total Row */}
                           <tr className="bg-white/[0.05] border-t-2 border-white/20">
-                            <td className="px-12 py-10">
-                              <span className="text-2xl font-black text-white uppercase italic tracking-wider">Total</span>
+                            <td className="px-4 py-4">
+                              <span className="text-lg font-black text-white uppercase italic tracking-wider">Total</span>
                             </td>
                             {allBranches.map(branch => {
                               const bTotal = typesSummary.reduce((sum, t) => sum + (t.branches?.[branch]?.sum || 0), 0);
                               return (
-                                <td key={branch} className="px-8 py-10 text-right">
-                                  <span className="text-xl font-black text-white">{bTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                <td key={branch} className="px-3 py-4 text-right">
+                                  <span className="text-lg font-black text-white">{bTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                                 </td>
                               );
                             })}
-                            <td className="px-12 py-10 text-right">
-                              <span className="text-2xl font-black text-emerald-400 italic">
+                            <td className="px-4 py-4 text-right">
+                              <span className="text-xl font-black text-emerald-400 italic">
                                 {typesSummary.reduce((sum, t) => sum + (t.total_sum || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                               </span>
                             </td>
@@ -678,9 +681,9 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                         </>
                       ) : (
                         <tr>
-                          <td colSpan={allBranches.length + 2} className="px-12 py-32 text-center opacity-40">
-                            <Database size={64} className="mb-6 mx-auto" />
-                            <p className="font-bold uppercase tracking-[0.3em] text-lg">ยังไม่มีข้อมูลสรุปสต็อก</p>
+                          <td colSpan={allBranches.length + 2} className="px-6 py-20 text-center opacity-40">
+                            <Database size={48} className="mb-4 mx-auto" />
+                            <p className="font-bold uppercase tracking-[0.2em] text-base">ยังไม่มีข้อมูลสรุปสต็อก</p>
                           </td>
                         </tr>
                       )}

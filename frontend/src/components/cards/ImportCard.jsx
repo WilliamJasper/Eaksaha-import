@@ -42,6 +42,7 @@ const ImportCard = ({
   countKey = 'number',
   stepLabel,
   onClearUpload,
+  hoverAccent = 'blue',
 }) => {
   const [rejectHint, setRejectHint] = useState('');
   const [dragActive, setDragActive] = useState(false);
@@ -72,6 +73,22 @@ const ImportCard = ({
 
   const inputId = `file-import-${title.replace(/\s+/g, '-')}`;
 
+  const hoverTone =
+    hoverAccent === 'orange'
+      ? {
+          border: 'group-hover/card:border-[rgba(251,191,36,0.45)]',
+          glow: 'group-hover/card:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_rgba(120,53,15,0.22),0_18px_48px_rgba(0,0,0,0.52),0_0_0_2px_rgba(251,191,36,0.55),0_0_40px_rgba(245,158,11,0.35)]',
+        }
+      : hoverAccent === 'green'
+        ? {
+            border: 'group-hover/card:border-[rgba(110,231,183,0.45)]',
+            glow: 'group-hover/card:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_rgba(6,95,70,0.22),0_18px_48px_rgba(0,0,0,0.52),0_0_0_2px_rgba(16,185,129,0.55),0_0_40px_rgba(16,185,129,0.35)]',
+          }
+        : {
+            border: 'group-hover/card:border-[rgba(147,197,253,0.38)]',
+            glow: 'group-hover/card:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_rgba(30,64,175,0.2),0_18px_48px_rgba(0,0,0,0.52),0_0_0_2px_rgba(96,165,250,0.5),0_0_40px_rgba(56,189,248,0.4)]',
+          };
+
   const saveReady = Boolean(selectedBranch && String(selectedBranch).trim() && date && String(date).trim());
   const saveHint = useMemo(() => {
     if (saveReady || loading) return '';
@@ -86,8 +103,8 @@ const ImportCard = ({
       <div
         className={`relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-3xl border !p-7 backdrop-blur-xl transition-[border-color,box-shadow,transform] duration-300 ease-out sm:!p-8 ${
           verifiedData
-            ? 'border-emerald-500/35 ring-1 ring-emerald-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(30,64,175,0.16),0_16px_44px_rgba(0,0,0,0.48)] group-hover/card:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_rgba(30,64,175,0.18),0_18px_48px_rgba(0,0,0,0.5),0_0_0_2px_rgba(96,165,250,0.52),0_0_36px_rgba(56,189,248,0.38)]'
-            : 'border-[rgba(147,197,253,0.22)] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_8px_24px_rgba(30,64,175,0.14),0_14px_40px_rgba(0,0,0,0.48)] group-hover/card:border-[rgba(147,197,253,0.38)] group-hover/card:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_24px_rgba(30,64,175,0.2),0_18px_48px_rgba(0,0,0,0.52),0_0_0_2px_rgba(96,165,250,0.5),0_0_40px_rgba(56,189,248,0.4)]'
+            ? `border-emerald-500/35 ring-1 ring-emerald-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(30,64,175,0.16),0_16px_44px_rgba(0,0,0,0.48)] ${hoverTone.glow}`
+            : `border-[rgba(147,197,253,0.22)] shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_8px_24px_rgba(30,64,175,0.14),0_14px_40px_rgba(0,0,0,0.48)] ${hoverTone.border} ${hoverTone.glow}`
         } ${bgColorClass}`}
       >
         {loading && (
