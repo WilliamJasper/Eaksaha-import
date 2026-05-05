@@ -700,28 +700,28 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="w-full bg-white/5 rounded-[2.5rem] border border-white/10 backdrop-blur-xl"
-                style={{ maxWidth: '1400px', margin: '72px auto 0' }}
+                style={{ padding: '88px 24px 40px' }}
               >
-                <div className="flex flex-col gap-6 border-b border-white/10 bg-white/[0.02] p-10 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <h3 className="mb-1 text-3xl font-black italic uppercase">ยอดขายแยกประเภท</h3>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 opacity-60">Sales Performance by Source & Branch</p>
+                <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
+                  <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
+                    <div className="min-w-0">
+                      <h3 className="mb-1 text-2xl font-black italic uppercase">ยอดขายแยกประเภท</h3>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Sales Performance by Source & Branch</p>
+                    </div>
+                    <ReportPeriodPicker
+                      periods={dashPeriods}
+                      periodsReady={dashPeriodsReady}
+                      year={dashYear}
+                      month={dashMonth}
+                      onYearChange={handleReportYearChange}
+                      onMonthChange={setDashMonth}
+                    />
                   </div>
-                  <ReportPeriodPicker
-                    periods={dashPeriods}
-                    periodsReady={dashPeriodsReady}
-                    year={dashYear}
-                    month={dashMonth}
-                    onYearChange={handleReportYearChange}
-                    onMonthChange={setDashMonth}
-                  />
-                </div>
 
-                <div className="overflow-x-auto p-10">
+                  <div className="overflow-x-auto p-4 sm:p-5">
                   <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white/[0.02] border-b border-white/5">
+                    <thead className="sticky top-0 z-10">
+                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
                         <th className="px-12 py-8 text-[12px] font-black text-purple-400 uppercase tracking-[0.4em]">สาขา</th>
                         <th className="px-8 py-8 text-[12px] font-black text-purple-400 uppercase tracking-[0.4em] text-right">ขายศูนย์บริการ</th>
                         <th className="px-8 py-8 text-[12px] font-black text-purple-400 uppercase tracking-[0.4em] text-right">ขายหน้าร้าน</th>
@@ -786,6 +786,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                     </tbody>
                   </table>
                 </div>
+                </div>
               </motion.div>
             )}
 
@@ -795,28 +796,28 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="w-full bg-white/5 rounded-[2.5rem] border border-white/10 backdrop-blur-xl"
-                style={{ maxWidth: '1400px', margin: '72px auto 0' }}
+                style={{ padding: '88px 24px 40px' }}
               >
-                <div className="flex flex-col gap-6 border-b border-white/10 bg-white/[0.02] p-10 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <h3 className="mb-1 text-3xl font-black italic uppercase">สรุปยอดขายแยกตามสาขา</h3>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 opacity-60">Real-time Sales Performance Analytics</p>
+                <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
+                  <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
+                    <div className="min-w-0">
+                      <h3 className="mb-1 text-2xl font-black italic uppercase">สรุปยอดขายแยกตามสาขา</h3>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Real-time Sales Performance Analytics</p>
+                    </div>
+                    <ReportPeriodPicker
+                      periods={dashPeriods}
+                      periodsReady={dashPeriodsReady}
+                      year={dashYear}
+                      month={dashMonth}
+                      onYearChange={handleReportYearChange}
+                      onMonthChange={setDashMonth}
+                    />
                   </div>
-                  <ReportPeriodPicker
-                    periods={dashPeriods}
-                    periodsReady={dashPeriodsReady}
-                    year={dashYear}
-                    month={dashMonth}
-                    onYearChange={handleReportYearChange}
-                    onMonthChange={setDashMonth}
-                  />
-                </div>
 
-                <div className="overflow-x-auto p-10">
+                  <div className="overflow-x-auto p-4 sm:p-5">
                   <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white/[0.02] border-b border-white/5">
+                    <thead className="sticky top-0 z-10">
+                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
                         <th className="px-12 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em]">สาขา</th>
                         <th className="px-8 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em] text-right">ยอดขายหักหน้าส่วนลด</th>
                         <th className="px-8 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em] text-right">ราคาทุนขาย</th>
@@ -894,8 +895,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                     </tbody>
                   </table>
                 </div>
-
-                <div className="p-6 bg-white/[0.01] border-t border-white/5" />
+                </div>
               </motion.div>
             )}
 
@@ -905,28 +905,28 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="w-full bg-white/5 rounded-[2.5rem] border border-white/10 backdrop-blur-xl"
-                style={{ maxWidth: '1400px', margin: '72px auto 0' }}
+                style={{ padding: '88px 24px 40px' }}
               >
-                <div className="flex flex-col gap-6 border-b border-white/10 bg-white/[0.02] p-10 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <h3 className="mb-1 text-3xl font-black italic uppercase">สรุปสต็อกและยอดขายแยกตามสาขา</h3>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 opacity-60">Integrated Performance & Ford Inventory Summary</p>
+                <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
+                  <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
+                    <div className="min-w-0">
+                      <h3 className="mb-1 text-2xl font-black italic uppercase">สรุปสต็อกและยอดขายแยกตามสาขา</h3>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Integrated Performance & Ford Inventory Summary</p>
+                    </div>
+                    <ReportPeriodPicker
+                      periods={dashPeriods}
+                      periodsReady={dashPeriodsReady}
+                      year={dashYear}
+                      month={dashMonth}
+                      onYearChange={handleReportYearChange}
+                      onMonthChange={setDashMonth}
+                    />
                   </div>
-                  <ReportPeriodPicker
-                    periods={dashPeriods}
-                    periodsReady={dashPeriodsReady}
-                    year={dashYear}
-                    month={dashMonth}
-                    onYearChange={handleReportYearChange}
-                    onMonthChange={setDashMonth}
-                  />
-                </div>
 
-                <div className="overflow-x-auto p-10">
+                  <div className="overflow-x-auto p-4 sm:p-5">
                   <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-white/[0.02] border-b border-white/5">
+                    <thead className="sticky top-0 z-10">
+                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
                         <th className="px-12 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em]">สาขา</th>
                         <th className="px-8 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">ราคาขาย</th>
                         <th className="px-8 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">ราคาทุนขาย</th>
@@ -1019,7 +1019,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
                     </tbody>
                   </table>
                 </div>
-                <div className="p-6 bg-white/[0.01] border-t border-white/5" />
+                </div>
           </motion.div>
         )}
       </AnimatePresence>
