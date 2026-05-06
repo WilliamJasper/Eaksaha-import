@@ -1,5 +1,8 @@
 import React from 'react';
 
+/** ความสูงแถบ nav ด้านใน (px) — ใช้จองที่ใน flow รองรับ position:fixed */
+export const HEADER_NAV_HEIGHT_PX = 56;
+
 const Header = ({ tabs = [], activeTab, onTabChange }) => {
   return (
     <nav
@@ -22,7 +25,7 @@ const Header = ({ tabs = [], activeTab, onTabChange }) => {
           padding: '0 32px',
           display: 'flex',
           alignItems: 'center',
-          height: '56px',
+          height: `${HEADER_NAV_HEIGHT_PX}px`,
           gap: '32px',
         }}
       >

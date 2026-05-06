@@ -17,11 +17,7 @@ html {
   --border: rgba(255, 255, 255, 0.1);
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+/* reset แบบ * อยู่ที่ index.css ใน @layer base — อย่าซ้ำแบบไม่มี layer ที่นี่ (โหลดหลัง index จะทับ utility ของ Tailwind) */
 
 #root {
   width: 100%;

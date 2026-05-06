@@ -14,7 +14,6 @@ import {
   Settings,
   Wrench,
 } from 'lucide-react';
-import html2pdf from 'html2pdf.js';
 
 const API_BASE_URL = 'http://localhost:8000';
 const ITEMS_PER_PAGE = 100;
@@ -153,93 +152,6 @@ const ServiceManagement = ({ onBack }) => {
     return () => cancelAnimationFrame(rafId);
   }, [totalCost]);
 
-  const handleExportPDF = () => {
-    const exportPdf = async () => {
-      let summary = [];
-      try {
-        const res = await axios.get(`${API_BASE_URL}/sales-source-summary`, {
-          timeout: 25000,
-        });
-        summary = (Array.isArray(res.data) ? res.data : []).map((r) => ({
-          name: r.branch,
-          storefront: Number(r.storefront || 0),
-          service: Number(r.service || 0),
-          total: Number(r.total || 0),
-        }));
-      } catch (error) {
-        console.error('Error fetching summary for export:', error);
-        window.alert('ดึงข้อมูลสรุปสำหรับส่งออกไม่สำเร็จ');
-        return;
-      }
-
-      if (summary.length === 0) {
-        window.alert('ไม่พบข้อมูลยอดขายสำหรับส่งออก PDF');
-        return;
-      }
-
-      const grandStorefront = summary.reduce((s, x) => s + x.storefront, 0);
-      const grandService = summary.reduce((s, x) => s + x.service, 0);
-      const grandTotal = summary.reduce((s, x) => s + x.total, 0);
-
-      const element = document.createElement('div');
-      element.innerHTML = `
-      <div style="padding:24px;font-family:'Sarabun','Segoe UI',sans-serif;color:#111;background:#fff;">
-        <h2 style="margin:0 0 12px 0;border-bottom:2px solid #111;padding-bottom:8px;">ยอดขายแยกสาขา</h2>
-        <table style="width:100%;border-collapse:collapse;font-size:12px;">
-          <thead>
-            <tr>
-              <th style="text-align:left;border:1px solid #ddd;padding:8px;">สาขา</th>
-              <th style="text-align:right;border:1px solid #ddd;padding:8px;">ขายศูนย์บริการ</th>
-              <th style="text-align:right;border:1px solid #ddd;padding:8px;">ขายหน้าร้าน</th>
-              <th style="text-align:right;border:1px solid #ddd;padding:8px;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${summary
-              .map(
-                (d) => `
-              <tr>
-                <td style="border:1px solid #ddd;padding:8px;">${d.name}</td>
-                <td style="border:1px solid #ddd;padding:8px;text-align:right;">${money(d.service)}</td>
-                <td style="border:1px solid #ddd;padding:8px;text-align:right;">${money(d.storefront)}</td>
-                <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(d.total)}</td>
-              </tr>
-            `
-              )
-              .join('')}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td style="border:1px solid #ddd;padding:8px;font-weight:700;">Total</td>
-              <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(grandService)}</td>
-              <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(grandStorefront)}</td>
-              <td style="border:1px solid #ddd;padding:8px;text-align:right;font-weight:700;">${money(grandTotal)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    `;
-
-      const run = typeof html2pdf === 'function' ? html2pdf : html2pdf?.default;
-      if (typeof run !== 'function') {
-        window.alert('ไม่สามารถส่งออก PDF ได้');
-        return;
-      }
-      run()
-        .from(element)
-        .set({
-          margin: 8,
-          filename: `Summary_Sales_Report_${new Date().toISOString().slice(0, 10)}.pdf`,
-          image: { type: 'jpeg', quality: 1 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        })
-        .save();
-    };
-
-    void exportPdf();
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -373,28 +285,6 @@ const ServiceManagement = ({ onBack }) => {
                   }}
                 />
               </div>
-              <button
-                type="button"
-                onClick={handleExportPDF}
-                style={{
-                  height: '36px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(16,185,129,0.58)',
-                  background: 'rgba(16,185,129,0.9)',
-                  color: '#fff',
-                  padding: '0 12px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  letterSpacing: '0.04em',
-                  cursor: 'pointer',
-                }}
-              >
-                <FileText size={14} />
-                EXPORT PDF
-              </button>
             </div>
           </div>
 

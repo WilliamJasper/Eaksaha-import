@@ -2,14 +2,12 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import {
   ShoppingBag,
-  BarChart3,
   CheckCircle,
   AlertCircle,
   CheckCircle as CheckCircleIcon,
   Settings,
   Database,
   X,
-  LayoutDashboard,
 } from 'lucide-react';
 import DashboardPage2 from './DashboardPage2';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -17,82 +15,23 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Header from '../components/layout/Header';
 import Footer from '../components/layout/Footer';
 import ImportCard from '../components/cards/ImportCard';
+import ReportPeriodPicker from '../components/report/ReportPeriodPicker';
+import { getDashboardNavTabs } from '../config/dashboardNavTabs';
 
 const API_BASE_URL = 'http://localhost:8000';
 
-const THAI_MONTH_SHORT = [
-  'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-  'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
-];
-
-/** ปี–เดือน (จาก stock_balance.report_date) มุมขวาหัวตาราง แท็บสต็อก/ยอดขาย/สต็อก MONTH */
-function ReportPeriodPicker({ periods, periodsReady, year, month, onYearChange, onMonthChange }) {
-  const years = useMemo(
-    () => [...new Set(periods.map((p) => p.year))].sort((a, b) => b - a),
-    [periods]
-  );
-  const monthsInYear = useMemo(
-    () =>
-      [...new Set(periods.filter((p) => p.year === year).map((p) => p.month))].sort(
-        (a, b) => a - b
-      ),
-    [periods, year]
-  );
-
-  const selectClass =
-    'min-w-[5.5rem] rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm font-bold text-white shadow-inner outline-none transition focus:border-blue-400/60 focus:ring-1 focus:ring-blue-500/40 disabled:opacity-40';
-
-  if (!periodsReady) {
-    return (
-      <div className="shrink-0 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-        กำลังโหลดช่วงรายงาน…
-      </div>
-    );
-  }
-  if (periods.length === 0) {
-    return (
-      <p className="max-w-[240px] shrink-0 text-right text-[10px] font-bold uppercase leading-snug text-amber-500/90">
-        ยังไม่มี report_date ในสต็อก — อัปโหลดสต็อกก่อน
-      </p>
-    );
-  }
-
-  return (
-    <div className="flex shrink-0 flex-wrap items-end justify-end gap-3">
-      <div className="flex flex-col items-stretch gap-1">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">ปี (ค.ศ.)</span>
-        <select
-          className={selectClass}
-          value={year}
-          onChange={(e) => onYearChange(Number(e.target.value))}
-        >
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-col items-stretch gap-1">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">เดือน</span>
-        <select
-          className={`${selectClass} min-w-[7.5rem]`}
-          value={month}
-          onChange={(e) => onMonthChange(Number(e.target.value))}
-        >
-          {monthsInYear.map((m) => (
-            <option key={m} value={m}>
-              {String(m).padStart(2, '0')} — {THAI_MONTH_SHORT[m - 1] ?? m}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
-}
-
-const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavigateToService }) => {
-  const [activeTab, setActiveTab] = useState('upload');
+const ImportDashboard = ({
+  focusTab,
+  onFocusTabConsumed,
+  onNavigateToInventory,
+  onNavigateToStockRemaining,
+  onNavigateToSalesByType,
+  onNavigateToSalesSpareParts,
+  onNavigateToStockMonth,
+  onNavigateToStorefront,
+  onNavigateToService,
+}) => {
+  const [activeTab, setActiveTab] = useState(() => focusTab ?? 'upload');
   const [file, setFile] = useState(null);
   const [salesFile, setSalesFile] = useState(null);
   const [serviceFile, setServiceFile] = useState(null);
@@ -190,6 +129,30 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
     [dashPeriods]
   );
 
+  /** เมนู Navbar — แท็บที่เป็นหน้าเต็มแยกจากแดชบอร์ด */
+  const handleHeaderTabChange = useCallback(
+    (tabId) => {
+      if (tabId === 'stock_remaining' && typeof onNavigateToStockRemaining === 'function') {
+        onNavigateToStockRemaining();
+        return;
+      }
+      if (tabId === 'sales_by_type' && typeof onNavigateToSalesByType === 'function') {
+        onNavigateToSalesByType();
+        return;
+      }
+      if (tabId === 'sales' && typeof onNavigateToSalesSpareParts === 'function') {
+        onNavigateToSalesSpareParts();
+        return;
+      }
+      if (tabId === 'stock_month' && typeof onNavigateToStockMonth === 'function') {
+        onNavigateToStockMonth();
+        return;
+      }
+      setActiveTab(tabId);
+    },
+    [onNavigateToStockRemaining, onNavigateToSalesByType, onNavigateToSalesSpareParts, onNavigateToStockMonth]
+  );
+
   const fetchBranches = async () => {
     try {
       const response = await axios.get(`${API_BASE_URL}/branches`);
@@ -268,6 +231,13 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab]);
+
+  /** กลับจาก StockRemainingPage — sync แท็บ + เคลียร์ focus ใน App */
+  useEffect(() => {
+    if (focusTab == null || focusTab === '') return;
+    setActiveTab(focusTab);
+    onFocusTabConsumed?.();
+  }, [focusTab, onFocusTabConsumed]);
 
   const handleVerify = async () => {
     if (!file) return;
@@ -387,14 +357,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
     finally { setServiceLoading(false); }
   };
 
-  const tabs = [
-    { id: 'upload', label: 'อัพโหลดข้อมูล', icon: <ShoppingBag size={18} /> },
-    { id: 'stock_remaining', label: 'สต็อกคงเหลือ', icon: <Database size={18} /> },
-    { id: 'sales_by_type', label: 'ยอดขายแยกประเภท', icon: <BarChart3 size={18} /> },
-    { id: 'sales', label: 'ยอดขายอะไหล่', icon: <BarChart3 size={18} /> },
-    { id: 'stock_month', label: 'สต็อก MONTH', icon: <CheckCircle size={18} /> },
-    { id: 'dashboard', label: 'แดชบอร์ด', icon: <LayoutDashboard size={18} /> },
-  ];
+  const tabs = useMemo(() => getDashboardNavTabs(), []);
 
   return (
     <div
@@ -412,7 +375,7 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
     >
       
       {/* Dark Navbar */}
-      <Header tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
+      <Header tabs={tabs} activeTab={activeTab} onTabChange={handleHeaderTabChange} />
 
       <AnimatePresence mode="wait">
         {activeTab === 'dashboard' && (
@@ -694,334 +657,6 @@ const ImportDashboard = ({ onNavigateToInventory, onNavigateToStorefront, onNavi
               </motion.div>
             )}
 
-            {activeTab === 'sales_by_type' && (
-              <motion.div
-                key="sales_by_type"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                style={{ padding: '88px 24px 40px' }}
-              >
-                <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
-                  <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
-                    <div className="min-w-0">
-                      <h3 className="mb-1 text-2xl font-black italic uppercase">ยอดขายแยกประเภท</h3>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Sales Performance by Source & Branch</p>
-                    </div>
-                    <ReportPeriodPicker
-                      periods={dashPeriods}
-                      periodsReady={dashPeriodsReady}
-                      year={dashYear}
-                      month={dashMonth}
-                      onYearChange={handleReportYearChange}
-                      onMonthChange={setDashMonth}
-                    />
-                  </div>
-
-                  <div className="overflow-x-auto p-4 sm:p-5">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
-                        <th className="px-12 py-8 text-[12px] font-black text-purple-400 uppercase tracking-[0.4em]">สาขา</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-purple-400 uppercase tracking-[0.4em] text-right">ขายศูนย์บริการ</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-purple-400 uppercase tracking-[0.4em] text-right">ขายหน้าร้าน</th>
-                        <th className="px-12 py-8 text-[12px] font-black text-indigo-400 uppercase tracking-[0.4em] text-right underline underline-offset-8">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {salesTypesSummary.length > 0 ? (
-                        <>
-                          {salesTypesSummary.map((item, idx) => (
-                            <tr key={idx} className="hover:bg-white/[0.02] transition-all group">
-                              <td className="px-12 py-9">
-                                <span className="text-lg font-black text-white uppercase tracking-tighter">{item.branch}</span>
-                              </td>
-                              <td className="px-8 py-9 text-right">
-                                <span className="text-lg font-bold text-slate-300 tracking-tight">
-                                  {(item.service || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                              </td>
-                              <td className="px-8 py-9 text-right">
-                                <span className="text-lg font-bold text-slate-300 tracking-tight">
-                                  {(item.storefront || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                              </td>
-                              <td className="px-12 py-9 text-right bg-white/[0.01]">
-                                <span className="text-2xl font-black text-white italic tracking-tighter">
-                                  {(item.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                          {/* Grand Total Row */}
-                          <tr className="bg-white/[0.08] border-t-2 border-white/20">
-                            <td className="px-12 py-10">
-                              <span className="text-2xl font-black text-white uppercase italic tracking-wider">Total</span>
-                            </td>
-                            <td className="px-8 py-10 text-right">
-                              <span className="text-xl font-black text-white">
-                                {salesTypesSummary.reduce((sum, t) => sum + (t.service || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </td>
-                            <td className="px-8 py-10 text-right">
-                              <span className="text-xl font-black text-white">
-                                {salesTypesSummary.reduce((sum, t) => sum + (t.storefront || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </td>
-                            <td className="px-12 py-10 text-right">
-                              <span className="text-3xl font-black text-indigo-400 italic underline underline-offset-8">
-                                {salesTypesSummary.reduce((sum, t) => sum + (t.total || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                              </span>
-                            </td>
-                          </tr>
-                        </>
-                      ) : (
-                        <tr>
-                          <td colSpan="4" className="px-12 py-32 text-center opacity-40">
-                            <BarChart3 size={64} className="mb-6 mx-auto" />
-                            <p className="font-bold uppercase tracking-[0.3em] text-lg">ยังไม่มีข้อมูลยอดขายแยกประเภท</p>
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                </div>
-              </motion.div>
-            )}
-
-            {activeTab === 'sales' && (
-              <motion.div
-                key="sales"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                style={{ padding: '88px 24px 40px' }}
-              >
-                <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
-                  <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
-                    <div className="min-w-0">
-                      <h3 className="mb-1 text-2xl font-black italic uppercase">สรุปยอดขายแยกตามสาขา</h3>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Real-time Sales Performance Analytics</p>
-                    </div>
-                    <ReportPeriodPicker
-                      periods={dashPeriods}
-                      periodsReady={dashPeriodsReady}
-                      year={dashYear}
-                      month={dashMonth}
-                      onYearChange={handleReportYearChange}
-                      onMonthChange={setDashMonth}
-                    />
-                  </div>
-
-                  <div className="overflow-x-auto p-4 sm:p-5">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
-                        <th className="px-12 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em]">สาขา</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em] text-right">ยอดขายหักหน้าส่วนลด</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-blue-400 uppercase tracking-[0.4em] text-right">ราคาทุนขาย</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">ส่วนต่างกำไร</th>
-                        <th className="px-12 py-8 text-[12px] font-black text-indigo-400 uppercase tracking-[0.4em] text-center">คิดเป็นเปอร์เซ็นต์</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {salesSummary.length > 0 ? (
-                        <>
-                          {salesSummary.map((item, index) => (
-                            <tr key={index} className="hover:bg-white/[0.02] transition-all group">
-                              <td className="px-12 py-9">
-                                <div className="flex items-center gap-4">
-                                  <div className="w-2.5 h-10 bg-blue-600 rounded-full group-hover:h-12 transition-all" />
-                                  <span className="text-xl font-black text-white uppercase tracking-tighter">{item.branch}</span>
-                                </div>
-                              </td>
-                              <td className="px-8 py-9 text-right">
-                                <span className="text-lg font-bold text-slate-300 tracking-tight">฿{(item.total_sales || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </td>
-                              <td className="px-8 py-9 text-right">
-                                <span className="text-lg font-bold text-slate-400 tracking-tight">฿{(item.total_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </td>
-                              <td className="px-8 py-9 text-right">
-                                <span className="text-2xl font-black text-emerald-400 italic">฿{(item.profit || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </td>
-                              <td className="px-12 py-9 text-center">
-                                <div className="inline-flex items-center justify-center px-6 py-3 bg-indigo-500/10 border border-indigo-500/20 rounded-full">
-                                  <span className="text-md font-black text-indigo-400">{(item.profit_percent || 0).toFixed(2)}%</span>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                          {/* Total Row */}
-                          {(() => {
-                            const grandSales = salesSummary.reduce((sum, item) => sum + (item.total_sales || 0), 0);
-                            const grandCost = salesSummary.reduce((sum, item) => sum + (item.total_cost || 0), 0);
-                            const grandProfit = salesSummary.reduce((sum, item) => sum + (item.profit || 0), 0);
-                            const grandPercent = grandSales > 0 ? (grandProfit / grandSales) * 100 : 0;
-                            
-                            return (
-                              <tr className="bg-white/[0.05] border-t-2 border-white/20">
-                                <td className="px-12 py-10">
-                                  <span className="text-2xl font-black text-white uppercase italic tracking-wider">Total</span>
-                                </td>
-                                <td className="px-8 py-10 text-right">
-                                  <span className="text-xl font-black text-white">฿{grandSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                </td>
-                                <td className="px-8 py-10 text-right">
-                                  <span className="text-xl font-black text-slate-300">฿{grandCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                </td>
-                                <td className="px-8 py-10 text-right">
-                                  <span className="text-2xl font-black text-emerald-400 italic">฿{grandProfit.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                </td>
-                                <td className="px-12 py-10 text-center">
-                                  <div className="inline-flex items-center justify-center px-8 py-4 bg-indigo-600 border border-indigo-400 rounded-2xl shadow-xl shadow-indigo-500/30">
-                                    <span className="text-lg font-black text-white">{grandPercent.toFixed(2)}%</span>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })()}
-                        </>
-                      ) : (
-                        <tr>
-                          <td colSpan="5" className="px-12 py-32 text-center">
-                            <div className="flex flex-col items-center opacity-40">
-                              <BarChart3 size={64} className="mb-6" />
-                              <p className="font-bold uppercase tracking-[0.3em] text-lg">ไม่พบข้อมูลในขณะนี้</p>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                </div>
-              </motion.div>
-            )}
-
-            {activeTab === 'stock_month' && (
-              <motion.div
-                key="stock_month"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                style={{ padding: '88px 24px 40px' }}
-              >
-                <div className="mx-auto w-full max-w-[1600px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl">
-                  <div className="flex flex-col gap-4 border-b border-white/10 bg-white/[0.02] p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
-                    <div className="min-w-0">
-                      <h3 className="mb-1 text-2xl font-black italic uppercase">สรุปสต็อกและยอดขายแยกตามสาขา</h3>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 opacity-70">Integrated Performance & Ford Inventory Summary</p>
-                    </div>
-                    <ReportPeriodPicker
-                      periods={dashPeriods}
-                      periodsReady={dashPeriodsReady}
-                      year={dashYear}
-                      month={dashMonth}
-                      onYearChange={handleReportYearChange}
-                      onMonthChange={setDashMonth}
-                    />
-                  </div>
-
-                  <div className="overflow-x-auto p-4 sm:p-5">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="sticky top-0 z-10">
-                      <tr className="bg-[#020617]/90 border-b border-white/5 backdrop-blur">
-                        <th className="px-12 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em]">สาขา</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">ราคาขาย</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">ราคาทุนขาย</th>
-                        <th className="px-8 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">สต็อกคงเหลือ FORD</th>
-                        <th className="px-12 py-8 text-[12px] font-black text-emerald-400 uppercase tracking-[0.4em] text-right">สต็อก MONTH</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {(() => {
-                        // Merge Branch Names from both sources
-                        const allBranchNames = Array.from(new Set([
-                          ...salesSummary.map(s => s.branch),
-                          ...inventorySummary.map(i => i.branch)
-                        ])).filter(Boolean).sort();
-
-                        if (allBranchNames.length === 0) {
-                          return (
-                            <tr>
-                              <td colSpan="5" className="px-12 py-32 text-center">
-                                <div className="flex flex-col items-center opacity-40">
-                                  <BarChart3 size={64} className="mb-6" />
-                                  <p className="font-bold uppercase tracking-widest text-lg italic">ยังไม่มีข้อมูลในระบบ...</p>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        }
-
-                        let gSales = 0, gCost = 0, gFordValue = 0, gStockItems = 0;
-
-                        return (
-                          <>
-                            {allBranchNames.map((bName, idx) => {
-                              const sData = salesSummary.find(s => s.branch === bName) || {};
-                              const iData = inventorySummary.find(i => i.branch === bName) || {};
-                              
-                              gSales += (sData.total_sales || 0);
-                              gCost += (sData.total_cost || 0);
-                              gFordValue += (iData.ford_value || 0);
-                              gStockItems += (iData.item_count || 0);
-
-                              return (
-                                <tr key={idx} className="hover:bg-white/[0.02] transition-all group">
-                                  <td className="px-12 py-9">
-                                    <div className="flex items-center gap-4">
-                                      <div className="w-2.5 h-10 bg-emerald-600 rounded-full group-hover:h-12 transition-all" />
-                                      <span className="text-xl font-black text-white uppercase tracking-tighter">{bName}</span>
-                                    </div>
-                                  </td>
-                                  <td className="px-8 py-9 text-right">
-                                    <span className="text-lg font-bold text-slate-300 tracking-tight">฿{(sData.total_sales || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                  </td>
-                                  <td className="px-8 py-9 text-right">
-                                    <span className="text-lg font-bold text-slate-400 tracking-tight">฿{(sData.total_cost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                  </td>
-                                  <td className="px-8 py-9 text-right">
-                                    <span className="text-2xl font-black text-emerald-400 italic">฿{(iData.ford_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                                  </td>
-                                  <td className="px-12 py-9 text-right">
-                                    <span className="text-2xl font-black text-white italic">
-                                      {sData.total_cost > 0 ? ((iData.ford_value || 0) / sData.total_cost).toFixed(2) : '0.00'}
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                            {/* Grand Total Row */}
-                            <tr className="bg-white/[0.05] border-t-2 border-white/20">
-                              <td className="px-12 py-10">
-                                <span className="text-2xl font-black text-white uppercase italic tracking-wider">Total</span>
-                              </td>
-                              <td className="px-8 py-10 text-right">
-                                <span className="text-xl font-black text-white">฿{gSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </td>
-                              <td className="px-8 py-10 text-right">
-                                <span className="text-xl font-black text-slate-300">฿{gCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </td>
-                              <td className="px-8 py-10 text-right">
-                                <span className="text-2xl font-black text-emerald-400 italic">฿{gFordValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </td>
-                              <td className="px-12 py-10 text-right">
-                                <span className="text-2xl font-black text-white italic">
-                                  {gCost > 0 ? (gFordValue / gCost).toFixed(2) : '0.00'}
-                                </span>
-                              </td>
-                            </tr>
-                          </>
-                        );
-                      })()}
-                    </tbody>
-                  </table>
-                </div>
-                </div>
-          </motion.div>
-        )}
       </AnimatePresence>
 
       <AnimatePresence>

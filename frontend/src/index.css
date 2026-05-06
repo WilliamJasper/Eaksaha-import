@@ -19,10 +19,13 @@ html {
   --border: rgba(255, 255, 255, 0.1);
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+/* อยู่ใน @layer base เพื่อไม่ให้ทับ utility ของ Tailwind (กฎ * แบบไม่มี layer จะชนะ @layer utilities ใน v4) */
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
 }
 
 #root {
